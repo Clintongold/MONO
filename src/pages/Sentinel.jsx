@@ -49,6 +49,12 @@ const RESULT_CLASS = {
   unclear: 'text-warn',
   error: 'text-bad',
 }
+const PHASE_LABEL = {
+  canary: 'Sample attempted, waiting for the result',
+  released: 'Released: whole bank is being debited',
+  worked: 'Worked: most members collected',
+  false_alarm: 'False alarm: held back, sentinels replaced',
+}
 const ROLE_LABEL = { sentinel: 'Sentinel', backup: 'Backup', high_risk: 'High-risk' }
 
 export default function Sentinel() {
@@ -58,6 +64,7 @@ export default function Sentinel() {
   const [banks, setBanks] = useState({})
   const [checks, setChecks] = useState([])
   const [spent, setSpent] = useState({ total: 0, count: 0 })
+  const [suggest, setSuggest] = useState([])
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState('')
   const [msg, setMsg] = useState('')
@@ -80,7 +87,7 @@ export default function Sentinel() {
       supabase
         .from('sentinel_checks')
         .select('id,checked_at,result,amount,cost_naira,purpose,member:members(ogfza_member_id,full_name)')
-        .in('purpose', ['sentinel', 'highrisk'])
+        .in('purpose', ['sentinel', 'highrisk', 'watch'])
         .order('checked_at', { ascending: false })
         .limit(60),
     ])
@@ -93,11 +100,13 @@ export default function Sentinel() {
       setAmount(Number(s.data.check_amount_naira))
       setCap(Number(s.data.spend_cap_naira))
       // Money spent on engine checks since the armed period began.
-      let q = supabase.from('sentinel_checks').select('cost_naira').in('purpose', ['sentinel', 'highrisk'])
+      let q = supabase.from('sentinel_checks').select('cost_naira').in('purpose', ['sentinel', 'highrisk', 'watch'])
       if (s.data.armed_from) q = q.gte('checked_at', new Date(Date.parse(s.data.armed_from + 'T00:00:00Z') - 3600_000).toISOString())
       const { data: sp } = await q
       setSpent({ total: (sp ?? []).reduce((t, r) => t + Number(r.cost_naira || 0), 0), count: (sp ?? []).length })
     }
+    const { data: sg } = await supabase.rpc('sentinel_suggestions')
+    setSuggest(sg ?? [])
     const ids = (m.data ?? []).map((x) => x.member_id)
     if (ids.length) {
       const { data: mds } = await supabase.from('mandates').select('member_id,bank_name').in('member_id', ids).eq('ready_to_debit', true)
@@ -176,9 +185,17 @@ export default function Sentinel() {
                   <p>No bank has triggered yet today.</p>
                 ) : (
                   <ul className="list-disc pl-5">
-                    {triggerBanks.map((b) => (
-                      <li key={b}>{b}: triggered at {formatDateTime(triggers[b])}</li>
-                    ))}
+                    {triggerBanks.map((b) => {
+                      const t = triggers[b]
+                      const phase = typeof t === 'string' ? 'released' : t.phase
+                      const at = typeof t === 'string' ? t : t.at
+                      return (
+                        <li key={b}>
+                          {b}: {PHASE_LABEL[phase] ?? phase} (triggered {formatDateTime(at)}
+                          {t.note ? `, ${t.note}` : ''})
+                        </li>
+                      )
+                    })}
                   </ul>
                 )}
               </div>
@@ -264,6 +281,34 @@ export default function Sentinel() {
               <p className="text-xs text-navy-950/50 mt-3">
                 Only a yes or no answer is asked of the bank ("does the account hold at least the check amount?"). No member's actual balance is read. To add or remove sentinels, backups or high-risk members, ask the developer.
               </p>
+            </Card>
+
+            <Card title="Suggested sentinels for the next cycle">
+              {suggest.length === 0 ? (
+                <p className="text-sm text-navy-950/60">Nothing yet. After a live run, the members debited earliest at each bank are listed here as candidates.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-left text-navy-950/60">
+                        <th className="py-2 pr-4 font-medium">Bank</th>
+                        <th className="py-2 pr-4 font-medium">Member</th>
+                        <th className="py-2 font-medium">First debited</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {suggest.filter((x) => x.rank <= 5).map((x) => (
+                        <tr key={x.ogfza_member_id} className="border-t border-navy-950/10">
+                          <td className="py-2 pr-4">{x.bank}</td>
+                          <td className="py-2 pr-4">{x.full_name} <span className="text-navy-950/40">({x.ogfza_member_id})</span></td>
+                          <td className="py-2">{formatDateTime(x.first_paid)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              <p className="text-xs text-navy-950/50 mt-3">The earliest members debited are the proven early-funded accounts. Tell the developer which ones to make sentinels; nothing changes without your approval.</p>
             </Card>
 
             <Card title="Recent checks" right={<Button tone="plain" onClick={load}>Refresh</Button>}>
