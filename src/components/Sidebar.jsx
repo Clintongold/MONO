@@ -8,6 +8,7 @@ const links = [
   { to: '/collection', label: 'Collection schedule' },
   { to: '/collected', label: 'Successful collections' },
   { to: '/reconciliation', label: 'Reconciliation' },
+  { to: '/sentinel', label: 'Payday sentinel' },
 ]
 
 export default function Sidebar({ mobileOpen, onNavigate }) {

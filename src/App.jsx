@@ -6,6 +6,7 @@ import CollectionSchedule from './pages/CollectionSchedule.jsx'
 import CollectionsReport from './pages/CollectionsReport.jsx'
 import Reconciliation from './pages/Reconciliation.jsx'
 import MonthlySchedule from './pages/MonthlySchedule.jsx'
+import Sentinel from './pages/Sentinel.jsx'
 import Login from './pages/Login.jsx'
 import IdleWarning from './components/IdleWarning.jsx'
 import { AuthProvider, useAuth } from './lib/AuthContext.jsx'
@@ -64,6 +65,7 @@ function Gate() {
         <Route path="/collected" element={<CollectionsReport />} />
         <Route path="/schedule" element={<MonthlySchedule />} />
         <Route path="/reconciliation" element={<Reconciliation />} />
+        <Route path="/sentinel" element={<Sentinel />} />
       </Routes>
     </Layout>
   )
