@@ -702,10 +702,12 @@ export default function MonthlySchedule() {
             Search the member by name, pick them from the list, then enter the amount. Debits them straight away. The member needs a ready mandate. This does not touch the monthly schedule.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
-            <label className="text-sm">
+            {/* A div, not a label: inside a label the browser re-fires the tap on the first control in it, which after a
+                pick is the "Change" button, so the choice was undone at once. */}
+            <div className="text-sm">
               <span className="block text-navy-950/60 mb-1">Member</span>
               <MemberPicker value={mIdent} disabled={busy} onSelect={(m) => setMIdent(m ? m.ogfza_member_id : '')} />
-            </label>
+            </div>
             <label className="text-sm">
               <span className="block text-navy-950/60 mb-1">Amount (₦)</span>
               <input value={mAmount} onChange={(e) => setMAmount(e.target.value)} inputMode="decimal" placeholder="5000"
